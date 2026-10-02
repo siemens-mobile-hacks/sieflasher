@@ -2,8 +2,8 @@
 // sieflasher: the CLI of the Siemens phone flasher (the V_KLay
 // reimplementation). Work in progress: vkd-dump, the phone flash read/write
 // and the VKP patch apply/revert are implemented; the remaining phone
-// operations (info/bootcore) are exercised by the e2e tests against the
-// pmb887x-emu emulator.
+// operation (info) is exercised by the e2e tests against the pmb887x-emu
+// emulator.
 
 import { createRequire } from "node:module";
 import { cmdVkdDump } from "./vkd-dump.js";
@@ -81,7 +81,6 @@ operation first saves a recovery patch into ~/.sieflasher/recovery, which
 
 Planned (not implemented yet):
   info                        Boot the phone and read its flash info
-  bootcore                    Restore the phone bootcore
 
 The phone commands talk to the phone over a serial transport (a service cable
 or the pmb887x-emu emulator, see the e2e tests). The built-in .vkd drivers
@@ -116,7 +115,6 @@ async function main(argv: string[]): Promise<number> {
 		case "revert":
 			return await cmdRevert(args);
 		case "info":
-		case "bootcore":
 			console.error(`sieflasher: '${command}' is not implemented yet (see 'sieflasher help')`);
 			return 1;
 		case undefined:

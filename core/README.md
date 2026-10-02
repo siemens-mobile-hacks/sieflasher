@@ -44,7 +44,7 @@ src/                Platform independent library (works in browser and Node.js)
 	device.ts       DeviceMemory / FlasherDevice contracts, V_KLay dump file naming
 	flashdump.ts    Fullflash dump (.bin) as a device (VDeviceFile port)
 	phone.ts        The phone flasher itself: boot sequence, loader protocol,
-	                memory read/write, bootcore restore (VDevicePhone port)
+	                memory read/write (VDevicePhone port)
 	transport.ts    FlasherTransport interface (serial port abstraction)
 	vkp.ts          VKP patch applying/undoing over any device
 	diff.ts         Dump comparison helpers (diff regions, erase/fill statistics)
@@ -181,8 +181,7 @@ readiness check, exactly like V_KLay, and the corrected-error counter grows.
   descriptor and the block size, the data + XOR checksum is sent, then the
   data/erase/write acknowledgements (`0xBBBB` CRC NAK, `0x0202` erase OK,
   `0x0303` write OK), the written word checksum (sum of 16-bit words,
-  `wordChecksum()`) and the final `OK` are verified. A special `F` + address 0
-  command restores the bootcore (`optRestoreBootcoreCmdEnable`).
+  `wordChecksum()`) and the final `OK` are verified.
 * **v2** (x65 chaos loaders): `F` + 32-bit absolute address + 32-bit size, with
   `0x0101` ACK, `0xEEEE` access denied, `0xFFFF` bounds, `0xCCCC` unknown flash
   NAKs.

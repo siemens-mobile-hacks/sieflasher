@@ -55,8 +55,8 @@ pass e.g. `loaders/x65.vkd` (relative to the repository root) as `--loader`.
 
 ## Commands
 
-**Work in progress.** Currently implemented (planned: `info`, `bootcore`,
-see `sieflasher help`):
+**Work in progress.** Currently implemented (planned: `info`, see
+`sieflasher help`):
 
 * `sieflasher vkd-dump <file.vkd>` — parse a V_KLay phone driver and dump
   its phones, memory areas, flash geometry and boot sequence.

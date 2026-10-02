@@ -10,7 +10,7 @@
 import { Buffer } from "buffer";
 import { sprintf } from "sprintf-js";
 import createDebug from "debug";
-import { FlasherAbortError, FlasherDeviceBase, DeviceOperations } from "./device.js";
+import { FlasherAbortError, FlasherDeviceBase } from "./device.js";
 import { MemCache } from "./memcache.js";
 import { FlasherTransport } from "./transport.js";
 import { MemArea, MemGeometry, VkdBoot, VkdFile, VkdPhone } from "./vkd.js";
@@ -200,11 +200,6 @@ export class PhoneDevice extends FlasherDeviceBase {
 
 	getFlashInfo(): PhoneInfo | undefined {
 		return this.phoneInfo;
-	}
-
-	getSupportedOperations(): number {
-		return DeviceOperations.READ | DeviceOperations.WRITE |
-			(this.phone.opts.isRstBootcoreCmdEn ? DeviceOperations.RESTORE_BOOTCORE : 0);
 	}
 
 	private status(msg: string): void {
@@ -1148,15 +1143,13 @@ export class PhoneDevice extends FlasherDeviceBase {
 	}
 
 	// VDevicePhone::LoaderWriteMemory()
-	async loaderWriteMemory(address: number, size: number, data: Uint8Array | null): Promise<void> {
-		if (data)
-			debug("Writing 0x%08X-0x%08X (%d bytes)", address, address + size, size);
+	async loaderWriteMemory(address: number, size: number, data: Uint8Array): Promise<void> {
+		debug("Writing 0x%08X-0x%08X (%d bytes)", address, address + size, size);
 		const opts = this.phone.opts;
 		const asLen = opts.writeCmdVersion == 1 ? VDP_CMDLDR_WRITE_ADDR_LEN : opts.cmdAddrAndSizeLen;
 		if (asLen > 7)
 			throw new PhoneDeviceError("optCmdAddrAndSizeLen is too big (must be <= 7).");
 		const asMax = 2 ** (8 * asLen);
-		const restoreBootcore = size == -1 && data === null;
 
 		let addr = 0;
 		let curSize = 0;
@@ -1172,29 +1165,24 @@ export class PhoneDevice extends FlasherDeviceBase {
 			while (restSize != 0) {
 				this.checkCancel();
 
-				if (restoreBootcore) {
-					restSize = size = 0;
-					addr = address = 0;
+				if (opts.writeCmdVersion == 1) {
+					// v1 sends the block index relative to the flash base
+					// the loader itself works from.
+					const loaderBase = this.phone.memFlashBase ?? this.deviceAddressBase;
+					addr = Math.floor((address - loaderBase) / 0x1000);
+					blockAddr = addr * 0x1000 + loaderBase;
 				} else {
-					if (opts.writeCmdVersion == 1) {
-						// v1 sends the block index relative to the flash base
-						// the loader itself works from.
-						const loaderBase = this.phone.memFlashBase ?? this.deviceAddressBase;
-						addr = Math.floor((address - loaderBase) / 0x1000);
-						blockAddr = addr * 0x1000 + loaderBase;
-					} else {
-						addr = address >>> 0;
-						blockAddr = addr;
-						if (addr < 0 || addr >= asMax)
-							throw new PhoneDeviceError(sprintf("Address 0x%08X is out of range for the loader.", address));
-						if (restSize >= asMax)
-							throw new PhoneDeviceError("Write block size is out of range for the loader.");
-					}
+					addr = address >>> 0;
+					blockAddr = addr;
+					if (addr < 0 || addr >= asMax)
+						throw new PhoneDeviceError(sprintf("Address 0x%08X is out of range for the loader.", address));
+					if (restSize >= asMax)
+						throw new PhoneDeviceError("Write block size is out of range for the loader.");
+				}
 
-					if (this.isSkipWritingInBlock(blockAddr, restSize)) {
-						this.status(sprintf("Skipping write to the protected block at 0x%08X.", address));
-						break;
-					}
+				if (this.isSkipWritingInBlock(blockAddr, restSize)) {
+					this.status(sprintf("Skipping write to the protected block at 0x%08X.", address));
+					break;
 				}
 
 				// Send the command and the address (high byte first).
@@ -1244,11 +1232,9 @@ export class PhoneDevice extends FlasherDeviceBase {
 				}
 
 				// Send the data and the checksum.
-				if (data !== null) {
-					const chunk = Buffer.from(data.subarray(offset, offset + curSize));
-					await this.transport.write(chunk);
-					await this.transport.write(Buffer.from([xorChecksum(chunk)]));
-				}
+				const chunk = Buffer.from(data.subarray(offset, offset + curSize));
+				await this.transport.write(chunk);
+				await this.transport.write(Buffer.from([xorChecksum(chunk)]));
 
 				// Read the answer after the data.
 				if (opts.isExistWriteCmdSkipBytesAfterDataWithCheckSum) {
@@ -1344,19 +1330,15 @@ export class PhoneDevice extends FlasherDeviceBase {
 							okAns ? okAns.toString("latin1") : "<timeout>"));
 				}
 
-				if (data !== null) {
-					const writtenChecksum = wordChecksum(data.subarray(offset, offset + curSize));
-					if (checksumReaded.readUInt16LE(0) != writtenChecksum) {
-						this.errorsCorrected++;
-						this.status("Written data CRC error - writing again...");
-						await this.transport.skipData(VDP_WRITE_AFTER_BAD_CRC_SKIP_TIMEOUT);
-						await this.throwIfLoaderNotReady();
-						continue;
-					}
+				if (checksumReaded.readUInt16LE(0) != wordChecksum(chunk)) {
+					this.errorsCorrected++;
+					this.status("Written data CRC error - writing again...");
+					await this.transport.skipData(VDP_WRITE_AFTER_BAD_CRC_SKIP_TIMEOUT);
+					await this.throwIfLoaderNotReady();
+					continue;
 				}
 
-				if (size > 0)
-					this.stepWriteProgress((size - restSize) + curSize, size);
+				this.stepWriteProgress((size - restSize) + curSize, size);
 				restSize -= curSize;
 				address += curSize;
 				offset += curSize;
@@ -1364,14 +1346,6 @@ export class PhoneDevice extends FlasherDeviceBase {
 		} finally {
 			this.exitBusy();
 		}
-	}
-
-	// VDevicePhone::RestoreBootcore()
-	async restoreBootcore(): Promise<void> {
-		if (!this.phone.opts.isRstBootcoreCmdEn)
-			throw new PhoneDeviceError("This loader does not support the bootcore restoring.");
-		debug("Restoring bootcore...");
-		await this.loaderWriteMemory(-1, -1, null);
 	}
 
 	// The IMEI as packed BCD (see VStrAToBCD in V_Klay.cpp), 8 bytes.

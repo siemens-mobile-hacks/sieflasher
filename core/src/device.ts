@@ -12,7 +12,6 @@ export interface DeviceProgress {
 export const DeviceOperations = {
 	READ: 0x01,
 	WRITE: 0x02,
-	RESTORE_BOOTCORE: 0x04,
 } as const;
 
 // The memory of a device, which is all an algorithm working on it needs
@@ -47,9 +46,6 @@ export interface FlasherDevice extends DeviceMemory {
 	close(): Promise<void>;
 	abort(): Promise<void>;
 
-	// Restore bootcore of the phone to its original state.
-	restoreBootcore(): Promise<void>;
-
 	getUniqueName(): string;
 	getSupportedOperations(): number;
 }
@@ -74,10 +70,6 @@ export abstract class FlasherDeviceBase implements FlasherDevice {
 	abstract write(offset: number, data: Uint8Array): Promise<void>;
 	abstract flush(): Promise<void>;
 	abstract abort(): Promise<void>;
-
-	async restoreBootcore(): Promise<void> {
-		throw new Error("This device does not support bootcore restoring.");
-	}
 
 	abstract getMemorySize(): number;
 	abstract getMemoryStart(): number;

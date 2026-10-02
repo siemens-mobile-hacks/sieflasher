@@ -26,7 +26,6 @@ export interface LoaderOptions {
 	isInfoCmdDis: boolean;
 	isBaudCmdDis: boolean;
 	baudsCodes: Map<number, number>;
-	isRstBootcoreCmdEn: boolean;
 	keepAliveInterval: number; // in keepalive ticks (250ms each), 0 = disabled
 	authorization: number;
 	cmdAddrAndSizeLen: number;
@@ -104,7 +103,6 @@ export function makeDefaultOptions(): LoaderOptions {
 		isInfoCmdDis: false,
 		isBaudCmdDis: false,
 		baudsCodes: parseBaudCodes(DEFAULT_BAUD_CODES),
-		isRstBootcoreCmdEn: false,
 		keepAliveInterval: 0,
 		authorization: 0,
 		cmdAddrAndSizeLen: 3,
@@ -249,7 +247,6 @@ function loadOptions(ini: IniFile, section: string): LoaderOptions {
 	opts.isInfoCmdDis = !!getHex("InfoCmdDisable", 0);
 	opts.isBaudCmdDis = !!getHex("BaudCmdDisable", 0);
 	opts.baudsCodes = parseBaudCodes(get("BaudCmdCodes") ?? DEFAULT_BAUD_CODES);
-	opts.isRstBootcoreCmdEn = !!getHex("RestoreBootcoreCmdEnable", 0);
 
 	const keepAlive = getHex("KeepAliveCmdEnableAndSetInterval", 0);
 	opts.keepAliveInterval = Math.max(1, Math.round(keepAlive / 250)) * (keepAlive ? 1 : 0);
