@@ -4,7 +4,7 @@ import { Buffer } from 'node:buffer';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { FlasherTransport } from '../src/transport.js';
-import { DeviceMemory } from '../src/device.js';
+import { DeviceMemory, getAddrFromFileName, makeDumpFileName } from '../src/device.js';
 import { parseVkd, VkdBoot } from '../src/vkd.js';
 import { PhoneDevice, xorChecksum, wordChecksum } from '../src/phone.js';
 import { FlashDumpDevice } from '../src/flashdump.js';
@@ -345,6 +345,15 @@ class MockTransportV1 implements FlasherTransport {
 		this.isClosed = true;
 	}
 }
+
+test("dump file names load back at the offset they were read from", () => {
+	for (const addr of [0, 0x80000, 0xFF0000, 0x1000000, 0x1800000, 0x3F40000, 0x3FF0000]) {
+		const name = makeDumpFileName("EL71", addr);
+		assert.equal(getAddrFromFileName(name), addr, name);
+	}
+	assert.match(makeDumpFileName("EL71", 0x80000), /_From_08\.bin$/);
+	assert.match(makeDumpFileName("EL71", 0x1000000), /_From_0100\.bin$/);
+});
 
 test("vkd data value parsing", () => {
 	assert.deepEqual(parseVkdData("0sAT"), Buffer.from([0x41, 0x54]));

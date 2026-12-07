@@ -83,13 +83,17 @@ export abstract class FlasherDeviceBase implements FlasherDevice {
 // The default dump file name, like V_KLay's GetDefaultFlashFileName():
 //   {DeviceName}_{YYYY-MM-DD_HH-MM-SS}_From_{XX}.bin
 // where XX is the flash offset the dump starts at, in 64k units (addr >> 16).
+// From 16 MiB on it is four digits: V_KLay's "%2.2X" gives three there
+// ("_From_100"), which getAddrFromFileName() and V_KLay's own parser reject,
+// so such a dump would load back at offset 0.
 export function makeDumpFileName(deviceName: string, fromAddr: number): string {
 	const name = (deviceName || "Mem").replace(/\s+/g, "_");
 	const pad = (n: number) => String(n).padStart(2, "0");
 	const d = new Date();
 	const ts = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
 		`_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`;
-	const from = (fromAddr >>> 16).toString(16).toUpperCase().padStart(2, "0");
+	const units = fromAddr >>> 16;
+	const from = units.toString(16).toUpperCase().padStart(units > 0xFF ? 4 : 2, "0");
 	return `${name}_${ts}_From_${from}.bin`;
 }
 
